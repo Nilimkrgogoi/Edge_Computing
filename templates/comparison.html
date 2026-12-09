@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Comparison</h1>
+    <p>Run the same seeded workloads across several server counts and compare the averages. Each task count and seed generates one workload that is reused for every server count.</p>
+  </div>
+</div>
+
+<div class="cmp-layout">
+  <form class="card sticky" id="cmp-form" novalidate>
+    <div class="card-head"><h2>Experiment</h2><button class="btn sm" type="button" id="baseline-btn">Use blueprint baseline</button></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field span-2">
+          <label for="c-servers">Server counts</label>
+          <input class="input" id="c-servers" name="server_counts" type="text" inputmode="numeric" value="1, 2, 3, 5" autocomplete="off">
+          <div class="hint">Comma separated, up to {{ limits.max_compare_servers }} values.</div>
+          <div class="error"></div>
+        </div>
+        <div class="field span-2">
+          <label for="c-tasks">Task counts</label>
+          <input class="input" id="c-tasks" name="task_counts" type="text" inputmode="numeric" value="10, 50, 100" autocomplete="off">
+          <div class="hint">Comma separated, up to {{ limits.max_compare_tasks }} values.</div>
+          <div class="error"></div>
+        </div>
+        <div class="field">
+          <label for="c-seeds">Seeds per cell</label>
+          <input class="input" id="c-seeds" name="seeds" type="number" min="1" max="{{ limits.max_seeds }}" step="1" value="30">
+          <div class="error"></div>
+        </div>
+        <div class="field">
+          <label for="c-base">First seed</label>
+          <input class="input" id="c-base" name="base_seed" type="number" min="0" step="1" value="1">
+          <div class="error"></div>
+        </div>
+        <div class="field span-2">
+          <label for="c-mips">Server capacity (MIPS)</label>
+          <input class="input" id="c-mips" name="mips" type="number" min="1" max="{{ limits.max_mips }}" step="any" value="{{ defaults.mips }}">
+          <div class="error"></div>
+        </div>
+        <div class="field">
+          <label for="c-smin">Task size, min (MI)</label>
+          <input class="input" id="c-smin" name="size_min" type="number" min="1" step="any" value="{{ defaults.size_min }}">
+          <div class="error"></div>
+        </div>
+        <div class="field">
+          <label for="c-smax">Task size, max (MI)</label>
+          <input class="input" id="c-smax" name="size_max" type="number" min="1" step="any" value="{{ defaults.size_max }}">
+          <div class="error"></div>
+        </div>
+        <div class="field span-2">
+          <label for="c-arrival">Arrival pattern</label>
+          <select id="c-arrival" name="arrival" data-select>
+            <option value="simultaneous">Simultaneous (all at t = 0)</option>
+            <option value="uniform">Uniform (fixed gap)</option>
+            <option value="poisson">Poisson (random gaps)</option>
+          </select>
+          <div class="error"></div>
+        </div>
+        <div class="field span-2 collapsible closed" id="c-interval-wrap"><div>
+          <div class="field">
+            <label for="c-interval">Gap between arrivals (s)</label>
+            <input class="input" id="c-interval" name="interval" type="number" min="0.001" max="{{ limits.max_interval }}" step="any" value="{{ defaults.interval }}">
+            <div class="error"></div>
+          </div>
+        </div></div>
+      </div>
+      <p class="hint" id="plan" style="margin-top:14px"></p>
+      <div class="form-actions">
+        <button class="btn primary" type="submit" id="cmp-run"><svg class="icon"><use href="#i-chart"/></svg>Run comparison</button>
+      </div>
+      <div class="progress indeterminate" id="cmp-progress" style="margin-top:14px" hidden><i></i></div>
+    </div>
+  </form>
+
+  <div class="stack">
+    <div class="card" id="cmp-empty">
+      <div class="empty">
+        <svg class="icon"><use href="#i-chart"/></svg>
+        <h3>No comparison loaded</h3>
+        <p>The form starts with the blueprint's baseline: 1, 2, 3 and 5 servers, 10, 50 and 100 tasks, 30 seeds. Run it, or open a saved comparison below.</p>
+      </div>
+    </div>
+
+    <div class="stack" id="cmp-output" hidden>
+      <div class="run-meta" id="cmp-meta"></div>
+      <section class="card">
+        <div class="card-head">
+          <h2>Server count against metric</h2>
+          <div style="width:220px"><select id="metric" data-select aria-label="Metric">
+            <option value="mean_turnaround">Mean turnaround (s)</option>
+            <option value="makespan">Makespan (s)</option>
+            <option value="mean_waiting">Mean waiting (s)</option>
+            <option value="throughput">Throughput (tasks/s)</option>
+            <option value="utilization">Utilization (%)</option>
+            <option value="speedup">Makespan speed-up (x)</option>
+          </select></div>
+        </div>
+        <div class="chart-box"><canvas id="c-cmp"></canvas></div>
+        <div class="chart-note" id="cmp-note"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Summary by task count and server count</h2><p>Mean, with sample SD across seeds</p></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th class="r">Tasks</th><th class="r">Servers</th><th class="r">Runs</th><th class="r">Mean turnaround</th><th class="r">Makespan</th><th class="r">Mean waiting</th><th class="r">Throughput</th><th class="r">Utilization</th><th class="r">Speed-up</th></tr></thead>
+          <tbody id="cmp-rows"></tbody>
+        </table></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><h2>Saved comparisons</h2></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Date</th><th>Servers</th><th>Tasks</th><th class="r">Seeds</th><th>Arrival</th><th class="r">Runs</th><th></th></tr></thead>
+          <tbody id="hist-rows"></tbody>
+        </table>
+      </div>
+      <div id="hist-empty" hidden><div class="empty"><h3>Nothing saved yet</h3><p>Each comparison you run is stored here.</p></div></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/chart.umd.js"></script>
+<script src="/static/js/charts.js"></script>
+<script src="/static/js/pages/comparison.js"></script>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Task completion time and the number of edge servers</h1>
+    <p>A simulation workbench for studying how Round Robin allocation behaves as the server count and workload change. Barak Valley Engineering College, CSE major project.</p>
+  </div>
+  <a class="btn primary" href="/simulation"><svg class="icon"><use href="#i-play"/></svg>New simulation</a>
+</div>
+
+<div class="stats" style="margin-bottom:16px">
+  <div class="stat"><div class="k">Stored simulations</div><div class="v">{{ stats.runs }}</div></div>
+  <div class="stat"><div class="k">Stored comparisons</div><div class="v">{{ stats.comparisons }}</div></div>
+  <div class="stat"><div class="k">Server limit</div><div class="v">{{ "{:,}".format(limits.max_servers) }}<small>servers</small></div></div>
+  <div class="stat"><div class="k">Workload limit</div><div class="v">{{ "{:,}".format(limits.max_tasks) }}<small>tasks</small></div></div>
+</div>
+
+<div class="two-col">
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><div><h2>Recent simulations</h2></div><a class="btn ghost sm" href="/results">All results</a></div>
+      {% if recent %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Run</th><th>Date</th><th class="r">Servers</th><th class="r">Tasks</th><th class="r">Mean turnaround</th><th class="r">Makespan</th><th></th></tr></thead>
+        <tbody>
+        {% for r in recent %}
+          <tr>
+            <td>#{{ r.id }}</td>
+            <td><time datetime="{{ r.created_at }}">{{ r.created_at }}</time></td>
+            <td class="r">{{ r.summary.servers }}</td>
+            <td class="r">{{ r.summary.tasks }}</td>
+            <td class="r">{{ "%.2f"|format(r.summary.mean_turnaround) }} s</td>
+            <td class="r">{{ "%.2f"|format(r.summary.makespan) }} s</td>
+            <td class="r"><a class="btn ghost sm" href="/simulation?run={{ r.id }}">Replay</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="empty">
+        <svg class="icon"><use href="#i-server"/></svg>
+        <h3>No simulations yet</h3>
+        <p>Run a simulation to see task allocation, timing and utilization here. Nothing is pre-filled: every number comes from a run you start.</p>
+        <a class="btn primary" href="/simulation">Run a simulation</a>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>How a run works</h2></div>
+      <div class="card-body stack">
+        <div class="pipeline">
+          <span class="step">Seeded task generator</span><svg class="icon"><use href="#i-chev-right"/></svg>
+          <span class="step">Round Robin allocation</span><svg class="icon"><use href="#i-chev-right"/></svg>
+          <span class="step">N server queues (SimPy)</span><svg class="icon"><use href="#i-chev-right"/></svg>
+          <span class="step">Metrics</span><svg class="icon"><use href="#i-chev-right"/></svg>
+          <span class="step">SQLite and CSV</span>
+        </div>
+        <p class="muted">Task <em>i</em> goes to server <em>i mod N</em>. Each server has one execution slot and runs its own queue first-come-first-served without preemption. Round Robin balances task counts, not necessarily processing load, and the model has no network delay or hardware effects. The simulation finishes on the server before the browser draws anything; the replay only visualizes the stored timeline, so animation speed never changes a result.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Model</h2></div>
+      <div class="card-body">
+        <dl class="formula">
+          <dt>Processing P</dt><dd>task size / server speed</dd>
+          <dt>Completion C</dt><dd>S + P</dd>
+          <dt>Waiting W</dt><dd>S - A</dd>
+          <dt>Turnaround T</dt><dd>C - A</dd>
+          <dt>Makespan M</dt><dd>max(C) - min(A)</dd>
+          <dt>Throughput</dt><dd>tasks / M</dd>
+          <dt>Utilization</dt><dd>busy time / (N x M) x 100</dd>
+        </dl>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Where to go next</h2></div>
+      <div class="card-body stack">
+        <div><a href="/simulation"><strong>Simulation</strong></a><p class="muted">One run with any valid server count, with a live replay of allocation and execution.</p></div>
+        <div><a href="/comparison"><strong>Comparison</strong></a><p class="muted">Sweep several server counts over identical seeded workloads. The default form is the 360-run baseline from the blueprint.</p></div>
+        <div><a href="/results"><strong>Results</strong></a><p class="muted">Browse, replay, export and delete stored runs.</p></div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

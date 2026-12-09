@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Simulation</h1>
+    <p>Choose a server count and workload, run it, then replay the stored timeline. Results are computed before any animation starts.</p>
+  </div>
+</div>
+
+<div class="workbench">
+  <form class="card sticky" id="sim-form" novalidate>
+    <div class="card-head"><h2>Parameters</h2></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-servers">Edge servers</label>
+          <input class="input" id="f-servers" name="servers" type="number" inputmode="numeric" min="1" max="{{ limits.max_servers }}" step="1" value="{{ defaults.servers }}" required>
+          <div class="error"></div>
+        </div>
+        <div class="field">
+          <label for="f-tasks">Tasks</label>
+          <input class="input" id="f-tasks" name="tasks" type="number" inputmode="numeric" min="1" max="{{ limits.max_tasks }}" step="1" value="{{ defaults.tasks }}" required>
+          <div class="error"></div>
+        </div>
+        <div class="field span-2">
+          <label for="f-mips">Server capacity (MIPS)</label>
+          <input class="input" id="f-mips" name="mips" type="number" min="1" max="{{ limits.max_mips }}" step="any" value="{{ defaults.mips }}" required>
+          <div class="error"></div>
+        </div>
+        <div class="field">
+          <label for="f-smin">Task size, min (MI)</label>
+          <input class="input" id="f-smin" name="size_min" type="number" min="1" step="any" value="{{ defaults.size_min }}" required>
+          <div class="error"></div>
+        </div>
+        <div class="field">
+          <label for="f-smax">Task size, max (MI)</label>
+          <input class="input" id="f-smax" name="size_max" type="number" min="1" step="any" value="{{ defaults.size_max }}" required>
+          <div class="error"></div>
+        </div>
+        <div class="field span-2">
+          <label for="f-arrival">Arrival pattern</label>
+          <select id="f-arrival" name="arrival" data-select>
+            <option value="simultaneous">Simultaneous (all at t = 0)</option>
+            <option value="uniform">Uniform (fixed gap)</option>
+            <option value="poisson">Poisson (random gaps)</option>
+          </select>
+          <div class="error"></div>
+        </div>
+        <div class="field span-2 collapsible closed" id="interval-wrap"><div>
+          <div class="field">
+            <label for="f-interval">Gap between arrivals (s)</label>
+            <input class="input" id="f-interval" name="interval" type="number" min="0.001" max="{{ limits.max_interval }}" step="any" value="{{ defaults.interval }}">
+            <div class="hint">Fixed gap for uniform, mean gap for Poisson.</div>
+            <div class="error"></div>
+          </div>
+        </div></div>
+        <div class="field span-2">
+          <label for="f-seed">Seed</label>
+          <input class="input" id="f-seed" name="seed" type="number" inputmode="numeric" min="0" step="1" placeholder="Random">
+          <div class="hint">Same seed and parameters always give the same result.</div>
+          <div class="error"></div>
+        </div>
+        <div class="span-2">
+          <label class="toggle"><input type="checkbox" id="autoplay" checked><span class="track"></span><span>Play replay after each run</span></label>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn primary" type="submit" id="run-btn"><svg class="icon"><use href="#i-play"/></svg>Run simulation</button>
+        <button class="btn" type="button" id="reset-btn">Reset</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="stack" id="right">
+    <div class="card" id="empty">
+      <div class="empty">
+        <svg class="icon"><use href="#i-server"/></svg>
+        <h3>No run loaded</h3>
+        <p>Set the parameters and run a simulation. Open a stored run from Results to replay it here.</p>
+      </div>
+    </div>
+
+    <div class="stack" id="output" hidden>
+      <div class="run-meta" id="run-meta"></div>
+      <div class="stats cols-3" id="stats"></div>
+
+      <section class="card">
+        <div class="card-head">
+          <div><h2>Cluster replay</h2><p>Each row is one server. The bar is the task running now; the blocks are its queue.</p></div>
+        </div>
+        <div class="replay-bar">
+          <button class="btn icon-only" id="play-btn" type="button" aria-label="Play or pause"><svg class="icon" id="play-icon"><use href="#i-play"/></svg></button>
+          <button class="btn icon-only" id="restart-btn" type="button" aria-label="Restart replay"><svg class="icon"><use href="#i-restart"/></svg></button>
+          <div class="segmented" id="speed" data-segmented aria-label="Replay speed">
+            <button type="button" data-value="0.5" aria-pressed="false">0.5x</button>
+            <button type="button" data-value="1" aria-pressed="true">1x</button>
+            <button type="button" data-value="2" aria-pressed="false">2x</button>
+            <button type="button" data-value="4" aria-pressed="false">4x</button>
+          </div>
+          <input class="scrub" id="scrub" type="range" min="0" max="1000" value="0" aria-label="Replay position">
+          <span class="clock num" id="clock">t = 0.00 s</span>
+        </div>
+        <div class="replay-status">
+          <span class="dispatch" id="dispatch">Waiting to dispatch</span>
+          <div class="progress" aria-hidden="true"><i id="progress-bar"></i></div>
+          <span class="num" id="progress-text">0 / 0 tasks done</span>
+        </div>
+        <div class="rack-head"><span>Server</span><span>Running task</span><span>Queue</span><span>Done</span></div>
+        <div class="rack" id="rack"></div>
+        <div class="rack-note" id="rack-note" hidden></div>
+      </section>
+
+      <section class="card" data-tabs-scope>
+        <div class="tabs" data-tabs role="tablist">
+          <button type="button" role="tab" data-tab="util" aria-selected="true">Utilization</button>
+          <button type="button" role="tab" data-tab="done" aria-selected="false">Completions</button>
+          <button type="button" role="tab" data-tab="dist" aria-selected="false">Turnaround</button>
+          <button type="button" role="tab" data-tab="servers" aria-selected="false">Servers</button>
+        </div>
+        <div data-panel="util" class="tab-panel"><div class="chart-box"><canvas id="c-util"></canvas></div><div class="chart-note">Busy time divided by makespan, per server.</div></div>
+        <div data-panel="done" class="tab-panel" hidden><div class="chart-box"><canvas id="c-done"></canvas></div><div class="chart-note">Cumulative tasks completed against simulated time.</div></div>
+        <div data-panel="dist" class="tab-panel" hidden><div class="chart-box"><canvas id="c-dist"></canvas></div><div class="chart-note">Number of tasks per turnaround-time bin (10 bins).</div></div>
+        <div data-panel="servers" class="tab-panel" hidden>
+          <div class="table-wrap" style="max-height:380px"><table>
+            <thead><tr><th>Server</th><th class="r">Tasks</th><th class="r">Busy time</th><th class="r">Utilization</th></tr></thead>
+            <tbody id="server-rows"></tbody>
+          </table></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/vendor/chart.umd.js"></script>
+<script src="/static/js/charts.js"></script>
+<script src="/static/js/pages/simulation.js"></script>
+{% endblock %}

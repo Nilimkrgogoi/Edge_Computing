@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Results</h1>
+    <p>Every simulation is stored with its parameters, seed and per-task timeline. Open one to inspect it, replay it or export the data.</p>
+  </div>
+  <a class="btn primary" href="/simulation"><svg class="icon"><use href="#i-play"/></svg>New simulation</a>
+</div>
+
+<section class="card">
+  <div class="toolbar">
+    <input class="input" id="q" type="search" placeholder="Search by run ID or seed" aria-label="Search runs">
+    <select id="f-arrival" data-select aria-label="Filter by arrival pattern">
+      <option value="">All arrival patterns</option>
+      <option value="simultaneous">Simultaneous</option>
+      <option value="uniform">Uniform</option>
+      <option value="poisson">Poisson</option>
+    </select>
+    <span class="grow"></span>
+    <span class="muted" id="count"></span>
+  </div>
+  <div class="table-wrap" id="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Run</th><th>Date</th><th class="r">Servers</th><th class="r">Tasks</th><th>Arrival</th><th class="r">Seed</th>
+        <th class="r">Mean turnaround</th><th class="r">Makespan</th><th class="r">Utilization</th><th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div id="empty" hidden></div>
+  <div class="pager" id="pager" hidden>
+    <span id="page-info"></span>
+    <div class="btns">
+      <button class="btn sm" id="prev" type="button">Previous</button>
+      <button class="btn sm" id="next" type="button">Next</button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/static/js/pages/results.js"></script>{% endblock %}
