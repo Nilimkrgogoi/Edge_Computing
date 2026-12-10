@@ -16,7 +16,7 @@ pip install -r requirements.txt
 python -m uvicorn main:app --reload
 ```
 
-Open http://127.0.0.1:8000. On macOS or Linux use `source venv/bin/activate`.
+Open http://127.0.0.1:8000 On macOS or Linux use `source venv/bin/activate`.
 Chart.js is bundled in `static/vendor/`, so the app works offline. The SQLite file is created automatically at `database/edge_sim.db`.
 
 ## Pages
