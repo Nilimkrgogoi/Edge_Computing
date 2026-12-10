@@ -167,7 +167,11 @@
       const cell = (k, d) => `${Fmt.num(r[`${k}_mean`], d)}<span class="pm">&plusmn; ${Fmt.num(r[`${k}_sd`], d)}</span>`;
       return `<tr><td class="r">${Fmt.int(r.tasks)}</td><td class="r">${Fmt.int(r.servers)}</td><td class="r">${r.runs}</td>` +
         `<td class="r">${cell('mean_turnaround', 2)}</td><td class="r">${cell('makespan', 2)}</td><td class="r">${cell('mean_waiting', 2)}</td>` +
-        `<td class="r">${cell('throughput', 3)}</td><td class="r">${cell('utilization', 1)}</td><td class="r">${Fmt.num(r.speedup, 2)}x</td></tr>`;
+        `<td class="r">${cell('throughput', 3)}</td>` +
+        `<td class="r">${cell('utilization', 1)}</td>` +
+        `<td class="r">${Fmt.num(r.speedup, 2)}x</td>` +
+        `<td class="r">${r.efficiency == null ? '—' : Fmt.num(r.efficiency, 2) + '%'}</td>` +
+        `<td class="r">${r.lower_bound_mean == null ? '—' : cell('lower_bound', 2)}</td></tr>`;
     }).join('');
     buildChart();
     $('#cmp-note').textContent = noteText();
