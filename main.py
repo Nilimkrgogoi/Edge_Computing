@@ -30,7 +30,7 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="EdgeScope", lifespan=lifespan)
+app = FastAPI(title="Edge Server Simulator", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.filters["tojson_compact"] = lambda v: json.dumps(v, separators=(",", ":"))
@@ -180,7 +180,7 @@ def download_result_csv(run_id: int):
     for tid, srv, size, a, s, c in db.get_tasks(run_id):
         w.writerow([tid, srv, size, a, s, round(s - a, 6), round(c - s, 6), c, round(c - a, 6)])
     return Response(out.getvalue(), media_type="text/csv", headers={
-        "Content-Disposition": f'attachment; filename="edgescope_run_{run_id}.csv"'})
+        "Content-Disposition": f'attachment; filename="Edge Server Simulator_run_{run_id}.csv"'})
 
 
 @app.delete("/api/results/{run_id}")
@@ -227,7 +227,7 @@ def download_comparison_csv(comp_id: int):
     w.writeheader()
     w.writerows(rows)
     return Response(out.getvalue(), media_type="text/csv", headers={
-        "Content-Disposition": f'attachment; filename="edgescope_comparison_{comp_id}.csv"'})
+        "Content-Disposition": f'attachment; filename="Edge Server Simulator_comparison_{comp_id}.csv"'})
 
 
 @app.delete("/api/comparisons/{comp_id}")
