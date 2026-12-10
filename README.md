@@ -1,4 +1,4 @@
-# EdgeScope
+# Edge Server Simulator
 
 Simulation workbench for the major project **Effect of the Number of Edge Servers on Task Completion Time**
 (Barak Valley Engineering College, CSE, 7th semester; guide: Mr. N Rana Singha).
