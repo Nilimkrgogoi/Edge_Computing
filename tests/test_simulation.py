@@ -94,3 +94,47 @@ def test_sweep_reuses_workloads_and_summarises():
     assert summ[0]["speedup"] == pytest.approx(1.0)
     assert summ[1]["speedup"] > 1
     assert summ[0]["runs"] == 3
+def test_efficiency_and_lower_bound():
+
+    rows = run_sweep(
+        [1, 2, 3, 5],
+        [10],
+        3,
+        42,
+        1000,
+        500,
+        5000,
+        "simultaneous",
+        1
+    )
+
+    summary = summarise(rows)
+
+    assert summary[0]["efficiency"] == pytest.approx(100.0)
+
+    for row in summary:
+
+        expected_efficiency = (
+            row["speedup"] / row["servers"] * 100
+        )
+
+        assert row["efficiency"] == pytest.approx(
+            expected_efficiency, abs=0.0001
+        )
+
+        assert row["lower_bound_mean"] > 0
+
+        assert (
+            row["makespan_mean"] + 0.000001
+            >= row["lower_bound_mean"]
+        )
+
+    # Efficiency is unavailable without a one-server baseline
+    without_baseline = summarise([
+        row for row in rows if row["servers"] != 1
+    ])
+
+    assert all(
+        row["efficiency"] is None
+        for row in without_baseline
+    )
